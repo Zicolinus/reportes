@@ -85,43 +85,43 @@ Colunas:
 ## Tabela lista_formacoes
 
 Colunas:
-    - PlanoFormacao -> código do plano de formação
-    - Curso -> código da formação
-    - Descricao -> título da formação
+    - PlanoFormacao -> código do plano de formação (relevante)
+    - Curso -> código da formação (relevante)
+    - Descricao -> título da formação (relevante)
     - TipoAccao -> não sei o que é
-    - Obrigatorio -> se é uma formação obrigatória ou não
+    - Obrigatorio -> se é uma formação obrigatória ou não (relevante)
     - ProcedimentoContratacao -> código interno do procedimento de contratação
     - EstadoCurso -> não sei o que é
     - DisponivelOMNIA -> não sei o que é
-    - TotalHoras -> número de horas da formação
-    - EntidadeFormadora -> entidade formadora
+    - TotalHoras -> número de horas da formação (relevante)
+    - EntidadeFormadora -> entidade formadora (relevante)
     - DataLimiteInscricao -> data limite para os trabalhadores se inscreverem
-    - Ocorrencia -> 
-    - DataInicio -> 
-    - DataFim
-    - NrInscritos
-    - Custo
+    - Ocorrencia -> não sei o que é
+    - DataInicio -> data de início da formação (relevante)
+    - DataFim -> data de fim da formação (relevante)
+    - NrInscritos -> número de pessoas inscritas na formação (relevante)
+    - Custo -> custo total da formação (relevante)
 
 
 ## Tabela formacoes
 
 Colunas:
-    - CodDepartamento
-    - DescDepartamento
-    - Codigo
-    - Nome
-    - DataSaida
-    - ProcedimentoContratacao
-    - CodCurso
-    - DescCurso
-    - NIFEntidadeFormadora
-    - EntidadeFormadora
-    - DataInicio
-    - DataFim
-    - AnoConclusao
-    - Horas
-    - Custo
-    - Estado
+    - CodDepartamento -> código da Unidade Orgânica do trabalhador (relevante)
+    - DescDepartamento -> Unidade Orgânica do trabalhador
+    - Codigo -> número mecanográfico dos trabalhadores; em formato texto, ###; pode ser transformado em formato número inteiro (relevante)
+    - Nome -> nome completo dos trabalhadores (relevante)
+    - DataSaida -> data de demissão
+    - ProcedimentoContratacao -> código interno do procedimento de contratação
+    - CodCurso -> código da formação (relevante)
+    - DescCurso -> título da formação (relevante)
+    - NIFEntidadeFormadora -> NIF da entidade formadora
+    - EntidadeFormadora -> entidade formadora
+    - DataInicio -> data de início da formação ou data em que o trabalhador começou a formação (relevante)
+    - DataFim -> data de fim da formação ou data em que o trabalhador terminou a formação (relevante)
+    - AnoConclusao -> ano de conclusão da formação
+    - Horas -> número de horas de formação realizadas
+    - Custo -> custo devido pela formação do trabalhador (custo individual; por erro, em alguns casos, este é o custo pago pela empresa para a formação no total, e não por trabalhador)
+    - Estado ->
     - Motivo
     - PlanoFormacao
 
