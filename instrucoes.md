@@ -11,11 +11,12 @@ As tabelas extraídas do CEGID Primavera estão localizadas na pasta raw_tables,
 ## Tabela trabalhadores
 
 Colunas:
-    - Funcionário -> número mecanográfico dos trabalhadores; em formato texto, ###; pode ser transformado em formato número inteiro (relevante)
+    - Funcionário -> número mecanográfico dos trabalhadores; em formato texto, ###; manter como texto para preservar zeros iniciais (relevante)
     - Nome Abreviado -> forma curta dos nomes dos trabalhadores, mais apropriada para visualização de dados (relevante)
     - DataAdmissao -> data de admissão (relevante)
     - DataDemissao -> data de demissão (relevante)
     - CodDepartamento -> código da última Unidade Orgânica a que o trabalhador esteve afeto (relevante)
+    - DataNascimento -> data de nascimento (relevante)
     - Nível Remuneratório -> código do último nível remuneratório do trabalhador (relevante)
     - Habilitação -> código do nível de habilitação mais alto do trabalhador (relevante)
     - TipoContrato -> código do tipo de vínculo contratual do trabalhador com a Lisboa SRU (relevante)
@@ -51,6 +52,8 @@ Colunas:
 
 
 ## Tabela processamento_####
+
+Várias tabelas com os processamentos salariais anuais.
 
 Colunas:
     - Ano (relevante)
@@ -121,15 +124,66 @@ Colunas:
     - AnoConclusao -> ano de conclusão da formação
     - Horas -> número de horas de formação realizadas
     - Custo -> custo devido pela formação do trabalhador (custo individual; por erro, em alguns casos, este é o custo pago pela empresa para a formação no total, e não por trabalhador)
-    - Estado ->
-    - Motivo
-    - PlanoFormacao
+    - Estado -> irrelevante
+    - Motivo -> irrelevante
+    - PlanoFormacao -> terminados em 1 é __________, terminados em 2 é ____________
 
 
+# Base de dados
+
+A base de dados relacional programada em SQL está na pasta ./reportes/BD.
+
+A primeira tabela a adicionar à base de dados é a tabela de trabalhadores: trabalhadores_AAAAMMDD.xlsx.
+
+### Esquema atual
+
+#### `trabalhadores` (versão 1)
+
+Uma linha por trabalhador. `funcionario` é a chave primária e deve continuar a ser texto, para preservar zeros iniciais (por exemplo, `001`). Os códigos de departamento, nível remuneratório, habilitação, tipo de contrato e sexo também são texto, pois são códigos e não valores para cálculo. As datas são armazenadas como `DATE`.
+
+| Coluna SQL | Coluna de origem no Excel | Tipo SQL | Nulo |
+| --- | --- | --- | --- |
+| `funcionario` | `Funcionário` | `VARCHAR(10)` | Não |
+| `nome_abreviado` | `Nome Abreviado` | `VARCHAR(100)` | Não |
+| `data_admissao` | `DataAdmissao` | `DATE` | Não |
+| `data_demissao` | `DataDemissao` | `DATE` | Sim |
+| `cod_departamento` | `CodDepartamento` | `VARCHAR(20)` | Sim |
+| `data_nascimento` | `DataNascimento` | `DATE` | Sim |
+| `nivel_remuneratorio` | `Nível Remuneratório` | `VARCHAR(20)` | Sim |
+| `habilitacao` | `Habilitação` | `VARCHAR(20)` | Sim |
+| `tipo_contrato` | `TipoContrato` | `VARCHAR(20)` | Sim |
+| `sexo` | `Sexo` | `VARCHAR(10)` | Sim |
+
+SQL para criar a tabela (executar depois de selecionar a base de dados `reportes`; este comando isolado cria a estrutura, não importa os dados do Excel):
+
+```sql
+CREATE TABLE trabalhadores (
+    funcionario VARCHAR(10) NOT NULL PRIMARY KEY,
+    nome_abreviado VARCHAR(100) NOT NULL,
+    data_admissao DATE NOT NULL,
+    data_demissao DATE NULL,
+    cod_departamento VARCHAR(20) NULL,
+    data_nascimento DATE NULL,
+    nivel_remuneratorio VARCHAR(20) NULL,
+    habilitacao VARCHAR(20) NULL,
+    tipo_contrato VARCHAR(20) NULL,
+    sexo VARCHAR(10) NULL
+);
+```
+
+O ficheiro `BD/criar_reportes.sql` é um script PostgreSQL executado com `psql`. Cria a base de dados `reportes` se ainda não existir e cria a tabela, sem copiar os registos do Excel para o SQL. Executar a partir da pasta `reportes` com `psql -d postgres -f "BD/criar_reportes.sql"`. O script contém comandos específicos do `psql` (`\gexec` e `\connect`), pelo que não deve ser executado como SQL puro num editor que não os suporte.
+
+Para importar diretamente do Excel, o script `BD/importar_dados.py` lê a folha e envia os registos para PostgreSQL. Instalar as dependências uma vez com `python -m pip install -r BD/requirements.txt` e, depois de criar a base de dados e a tabela, executar `python BD/importar_dados.py`. Por omissão, usa `raw_tables/trabalhadores_20261006.xlsx`; pode ser indicado outro ficheiro como argumento. A opção `--dry-run` valida e conta as linhas sem ligar à base de dados.
+
+A ligação usa as variáveis de ambiente PostgreSQL `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD` (por omissão, `localhost:5432`, utilizador `postgres` e base `reportes`). Se `PGPASSWORD` não estiver definida, o importador pede a palavra-passe sem a mostrar no terminal. Não a guardar no código ou no repositório. A importação atualiza os trabalhadores existentes e acrescenta novos, mas não elimina registos que não constem no Excel.
 
 
 
 # Dashboards e relatórios a produzir
+
+## Data de referência
+
+Devido à disponibilidade dos dados de processamento salarial, a data de referência a considerar deve ser 
 
 ## Trabalhadores e trabalhadoras da Lisboa SRU
 
@@ -145,9 +199,4 @@ Colunas:
 
 
 ## Mobilidade
-
-
-
-
-
 
