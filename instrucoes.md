@@ -135,7 +135,13 @@ A base de dados relacional programada em SQL está na pasta ./reportes/BD.
 
 A primeira tabela a adicionar à base de dados é a tabela de trabalhadores: trabalhadores_AAAAMMDD.xlsx.
 
+A segunda tabela a adicionar à base de dados é a tabela do histórico dos trabalhadores: historico_AAAAMMDD.xlsx. Esta tabela relaciona-se com a tabela dos trabalhadores através do número mecanográfico dos trabalhadores.
+
+Depois, as tabelas do processamento salarial também são adicionadas à base de dados, ligadas à tabela dos trabalhadores através do número mecanográfico.
+
 ### Esquema atual
+
+O esquema abaixo corresponde às tabelas implementadas em `BD/criar_reportes.sql`. As tabelas `historico` e `processamento_AAAA` usam uma chave técnica própria e uma chave estrangeira para `trabalhadores(funcionario)`. Os valores monetários usam `NUMERIC` sem escala fixa, para não impor arredondamento.
 
 #### `trabalhadores` (versão 1)
 
@@ -154,7 +160,50 @@ Uma linha por trabalhador. `funcionario` é a chave primária e deve continuar a
 | `tipo_contrato` | `TipoContrato` | `VARCHAR(20)` | Sim |
 | `sexo` | `Sexo` | `VARCHAR(10)` | Sim |
 
-SQL para criar a tabela (executar depois de selecionar a base de dados `reportes`; este comando isolado cria a estrutura, não importa os dados do Excel):
+#### `historico` (versão 1)
+
+Uma linha por período histórico. `funcionario` mantém-se texto para corresponder à chave de `trabalhadores` e preservar zeros iniciais. `id` é uma chave técnica; não se presume que os restantes campos sejam únicos.
+
+| Coluna SQL | Coluna de origem no Excel | Tipo SQL | Nulo |
+| --- | --- | --- | --- |
+| `id` | — | `BIGINT IDENTITY PRIMARY KEY` | Não |
+| `funcionario` | `Funcionario` | `VARCHAR(10) REFERENCES trabalhadores(funcionario)` | Não |
+| `nome` | `Nome` | `TEXT` | Sim |
+| `data_inicio` | `DataInicio` | `DATE` | Não |
+| `data_fim` | `DataFim` | `DATE` | Sim |
+| `carreira` | `Carreira` | `TEXT` | Sim |
+| `desc_carreira` | `DescCarreira` | `TEXT` | Sim |
+| `categoria` | `Categoria` | `TEXT` | Sim |
+| `desc_categoria` | `DescCategoria` | `TEXT` | Sim |
+| `nivel` | `Nivel` | `TEXT` | Sim |
+| `descr_nivel` | `DescrNivel` | `TEXT` | Sim |
+| `valor_nivel` | `ValorNivel` | `NUMERIC` | Sim |
+
+#### `processamento_2024`, `processamento_2025` e `processamento_2026` (versão 1)
+
+As três tabelas têm o mesmo esquema e guardam os movimentos salariais do respetivo ficheiro anual. Cada linha da origem é mantida: podem existir movimentos com os mesmos campos relevantes. `id` identifica cada linha sem deduplicar os movimentos.
+
+| Coluna SQL | Coluna de origem no Excel | Tipo SQL | Nulo |
+| --- | --- | --- | --- |
+| `id` | — | `BIGINT IDENTITY PRIMARY KEY` | Não |
+| `ano` | `Ano` | `SMALLINT` | Não |
+| `mes` | `Mes` | `SMALLINT` (1–12) | Não |
+| `funcionario` | `Funcionario` | `VARCHAR(10) REFERENCES trabalhadores(funcionario)` | Não |
+| `nome` | `Nome` | `TEXT` | Sim |
+| `departamento` | `Departamento` | `TEXT` | Sim |
+| `tipo_pessoal_proc` | `TipoPessoalProc` | `TEXT` | Sim |
+| `tipo_proc` | `TipoProc` | `TEXT` | Sim |
+| `cod_mov` | `CodMov` | `TEXT` | Sim |
+| `descricao` | `Descricao` | `TEXT` | Sim |
+| `valor` | `Valor` | `NUMERIC` | Sim |
+| `valor_encargos` | `ValorEncargos` | `NUMERIC` | Sim |
+| `valor_mapa_ss` | `ValorMapaSS` | `NUMERIC` | Sim |
+| `valor_sujeito_irs` | `ValorSujeitoIRS` | `NUMERIC` | Sim |
+| `valor_descontado_faltas` | `ValorDescontadoFaltas` | `NUMERIC` | Sim |
+
+Os campos `Contribuinte`, `NumSSocial` e `NumCGA`, bem como os campos contabilísticos não assinalados como relevantes, não são importados.
+
+SQL para criar a tabela de trabalhadores (executar depois de selecionar a base de dados `reportes`; este comando isolado cria a estrutura, não importa os dados do Excel):
 
 ```sql
 CREATE TABLE trabalhadores (
@@ -171,11 +220,15 @@ CREATE TABLE trabalhadores (
 );
 ```
 
-O ficheiro `BD/criar_reportes.sql` é um script PostgreSQL executado com `psql`. Cria a base de dados `reportes` se ainda não existir e cria a tabela, sem copiar os registos do Excel para o SQL. Executar a partir da pasta `reportes` com `psql -d postgres -f "BD/criar_reportes.sql"`. O script contém comandos específicos do `psql` (`\gexec` e `\connect`), pelo que não deve ser executado como SQL puro num editor que não os suporte.
+O ficheiro `BD/criar_reportes.sql` é um script PostgreSQL executado com `psql`. Cria a base de dados `reportes` se ainda não existir e cria as cinco tabelas documentadas acima, sem copiar os registos do Excel para o SQL. Executar a partir da pasta `reportes` com `psql -d postgres -f "BD/criar_reportes.sql"`. O script contém comandos específicos do `psql` (`\gexec` e `\connect`), pelo que não deve ser executado como SQL puro num editor que não os suporte.
 
-Para importar diretamente do Excel, o script `BD/importar_dados.py` lê a folha e envia os registos para PostgreSQL. Instalar as dependências uma vez com `python -m pip install -r BD/requirements.txt` e, depois de criar a base de dados e a tabela, executar `python BD/importar_dados.py`. Por omissão, usa `raw_tables/trabalhadores_20261006.xlsx`; pode ser indicado outro ficheiro como argumento. A opção `--dry-run` valida e conta as linhas sem ligar à base de dados.
+Para importar diretamente do Excel, o script `BD/importar_dados.py` lê os cinco ficheiros de origem e envia os registos para PostgreSQL. Instalar as dependências uma vez com `python -m pip install -r BD/requirements.txt`; depois de criar a base e as tabelas, executar `python BD/importar_dados.py`. Por omissão, usa `raw_tables/trabalhadores_20261006.xlsx`, `raw_tables/historico_20261104.xlsx` e `raw_tables/processamento_2024.xlsx`, `processamento_2025.xlsx` e `processamento_2026.xlsx`. Cada caminho pode ser substituído pelas opções `--trabalhadores`, `--historico` ou `--processamento-AAAA`. A opção `--dry-run` valida e conta as linhas, incluindo as referências aos trabalhadores, sem ligar à base de dados.
 
 A ligação usa as variáveis de ambiente PostgreSQL `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD` (por omissão, `localhost:5432`, utilizador `postgres` e base `reportes`). Se `PGPASSWORD` não estiver definida, o importador pede a palavra-passe sem a mostrar no terminal. Não a guardar no código ou no repositório. A importação atualiza os trabalhadores existentes e acrescenta novos, mas não elimina registos que não constem no Excel.
+
+Em cada execução, os dados das tabelas `historico` e `processamento_2024`–`processamento_2026` são substituídos pelos ficheiros indicados. Os trabalhadores são atualizados ou acrescentados, sem eliminar os que já existam. A carga é feita numa transação: se ocorrer um erro, as alterações dessa execução são revertidas.
+
+Linhas dos processamentos sem `Ano`, `Mes` e `Funcionario` são ignoradas como linhas não associáveis a um movimento individual; o importador emite um aviso com o ficheiro e o número da linha.
 
 
 
