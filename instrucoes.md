@@ -28,6 +28,57 @@ Para o dashboard, “40% mais claro” significa misturar 60% da cor principal c
 
 No dashboard, os tons escuros são usados para texto e superfícies com texto claro; as cores principais identificam os elementos de destaque; e os tons claros são usados em fundos de apoio. Branco é usado nos cartões. O CSS Module centraliza os valores em variáveis para que a paleta possa ser ajustada num só lugar.
 
+
+## Programação de webapps ou websites
+
+Os websites produzidos devem respeitar as seguintes regras:
+
+### Dimensões
+
+As dimensões de todos os elementos na página são definidos em medidas relativas preferencialmente à janela do browser em que está aberto o website (vw e vh, unidades viewport em relação à largura, width, e à altura, height).
+
+
+### Usabilidade
+
+O website deve ser otimizado para versão desktop e para versão mobile.
+As instruções sobre o design do website em cada uma das versões, quando definidas especificamente, são identificadas da seguinte forma:
+
+    - versão desktop: dskt{{__conteúdo__}}
+    - versão mobile: mobl{{__conteúdo__}}
+
+É possível que exista conteúdo para definição das versões relativamente extenso. Pode ser que o '__conteúdo__' esteja dividido por várias linhas.
+
+
+### Idiomas
+
+O website terá todo o texto, por defeito, em português.
+Quando existir uma versão do texto em inglês, ou noutro idioma, será devidamente identificada da seguinte forma:
+
+    - inglês: EN{__texto__}
+    - francês: FR{__texto__}
+    - espanhol: ES{__texto__}
+
+A seleção do idioma será possibilitada por um botão na linha superior do website, cujo design está explicitado mais à frente.
+
+
+### Navegação
+
+A navegação deve usar endereços claros e estáveis:
+
+- Utilizar um caminho no endereço para identificar uma página ou área própria do website, por exemplo, `dominio/area-1/sub-area-2`. Este endereço permite abrir e partilhar diretamente essa página ou área.
+- Utilizar `#` seguido do identificador de uma secção para levar o utilizador a um ponto específico dentro de uma página, por exemplo, `dominio/area-1#contactos`. Esta parte do endereço chama-se fragmento ou âncora; não cria uma página separada, apenas indica a secção a apresentar.
+
+A escolha entre um caminho e um fragmento deve depender da função da informação e da forma como se pretende navegar até ela, não da quantidade de texto ou de código.
+
+
+### Formas de conteúdo a apresentar
+
+O website terá conteúdo de vários tipos: texto, fotografias, vídeos, e documentos, para além dos elemntos interativos de visualização de dados gerados no backend, a partir do ficheiro tratamento_dados.py.
+
+Deve ser possível fazer o download de documentos pdf.
+
+
+
 # Tabelas de origem dos dados
 
 As tabelas extraídas do CEGID Primavera estão localizadas na pasta raw_tables, em formato de ficheiros excel.
@@ -399,6 +450,25 @@ npm run dev -- --hostname 127.0.0.1 --port 3001
 ```
 
 Nesse caso, abrir `http://localhost:3001/dashboard`. Este servidor de desenvolvimento é local e não deve ser usado para publicar o dashboard na intranet. A página continua sem autenticação e sem dados reais.
+
+
+## Descrição do dashboard
+
+Esta é a descrição gráfica do dashboard de visualização das caraterísticas da empresa, a sua composição, o seu histórico, a distribuição de trabaladores por Unidade Orgânica, Carreira, entre outros classificadores, exposição de indicadores, comparação de trabalhadores...
+
+O dashboard está dividido em várias áreas:
+
+    - Geral -> dados gerais da Lisboa SRU
+    - Histórico -> dados históricos da empresa (e.g. número de trabalhadores e trabalhadoras, idades médias, )
+    - Formação -> análise de tempo, custo e número de participações em formações
+    - Vencimentos -> distribuição de vencimentos
+
+A página de entrada no dashboard é a área geral.
+
+### Geral
+
+Fundo 
+
 
 
 ## Trabalhadores e trabalhadoras da Lisboa SRU
