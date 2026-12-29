@@ -4,6 +4,30 @@ Criação de dashboards para monitorização de vários aspetos da gestão de pe
 Produção de relatórios da informação tratada e relacionada com as visualizações dos dashboards.
 
 
+# Intruções gerais
+
+## Pantones
+
+As cores principais são:
+    - #ab7854 — castanho
+    - #f17aa9 — rosa
+    - #bdfe00 — verde-lima
+    - #6fcbdc — azul-ciano
+
+As cores secundárias devem ser 40% mais claras que as cores principais e 40% mais escuras.
+O preto e o branco também podem ser considerados para a produção dos elementos.
+
+Para o dashboard, “40% mais claro” significa misturar 60% da cor principal com 40% de branco; “40% mais escuro” significa misturar 60% da cor principal com 40% de preto. Os tons derivados usados na interface são:
+
+| Cor principal | 40% mais clara | 40% mais escura |
+| --- | --- | --- |
+| `#ab7854` | `#cdae98` | `#674832` |
+| `#f17aa9` | `#f7afcb` | `#914965` |
+| `#bdfe00` | `#d7fe66` | `#719800` |
+| `#6fcbdc` | `#a9e0ea` | `#437a84` |
+
+No dashboard, os tons escuros são usados para texto e superfícies com texto claro; as cores principais identificam os elementos de destaque; e os tons claros são usados em fundos de apoio. Branco é usado nos cartões. O CSS Module centraliza os valores em variáveis para que a paleta possa ser ajustada num só lugar.
+
 # Tabelas de origem dos dados
 
 As tabelas extraídas do CEGID Primavera estão localizadas na pasta raw_tables, em formato de ficheiros excel.
@@ -234,9 +258,148 @@ Linhas dos processamentos sem `Ano`, `Mes` e `Funcionario` são ignoradas como l
 
 # Dashboards e relatórios a produzir
 
-## Data de referência
+## Infraestrutura do dashboard
 
-Devido à disponibilidade dos dados de processamento salarial, a data de referência a considerar deve ser 
+### Arquitetura recomendada
+
+- **Base de dados:** manter o PostgreSQL `reportes` numa rede privada, sem acesso direto a partir dos browsers dos utilizadores.
+- **Backend e tratamento:** Python com FastAPI. A API autentica os pedidos, chama as funções de tratamento e devolve apenas os dados necessários ao ecrã. O módulo `tratamento_dados.py` fica independente da API para que as regras de tratamento possam ser desenvolvidas e revistas separadamente.
+- **Frontend:** TypeScript com Next.js/React, aproveitando a aplicação existente em `website/`. O browser comunica apenas com a API; a lógica de negócio e as credenciais da base de dados permanecem no servidor.
+- **Alojamento:** serviço ou máquina virtual Linux na intranet, com frontend e API em containers Docker; PostgreSQL em serviço separado. Um proxy inverso (por exemplo, Nginx) publica a aplicação por HTTPS e encaminha os pedidos para o frontend/API. O `docker-compose.yml` atual da pasta `website` usa `next dev` e deve ser tratado como configuração de desenvolvimento, não de produção.
+- **Acesso e proteção:** integrar autenticação corporativa (Microsoft Entra ID/AD via OIDC, conforme a infraestrutura existente), aplicar permissões por perfil, limitar a rede e usar uma conta PostgreSQL de leitura para a aplicação. Manter credenciais em secrets/configuração do servidor, nunca no frontend ou no repositório. Como são dados de recursos humanos, aplicar os controlos internos de privacidade, retenção e auditoria.
+
+Esta separação permite servir o dashboard em qualquer browser moderno da intranet, mantendo o tratamento em Python e a interface flexível em TypeScript. Não é necessário expor a base de dados à rede dos utilizadores.
+
+### Estrutura de programação proposta
+
+```text
+reportes/
+├── BD/
+│   ├── criar_reportes.sql
+│   ├── importar_dados.py
+│   └── requirements.txt
+├── tratamento_dados.py       # leitura da BD e funções de tratamento Python
+└── raw_tables/
+website/
+├── app/
+│   ├── dashboard/
+│   │   ├── dashboard.module.css
+│   │   └── page.tsx           # página inicial do dashboard
+│   ├── page.tsx              # encaminha para /dashboard
+│   ├── layout.tsx            # layout comum e metadados
+│   └── globals.css
+├── package.json
+└── Dockerfile                # atualmente configurado para desenvolvimento
+```
+
+O ficheiro `BD/importar_dados.py` carrega os ficheiros de origem para PostgreSQL. `tratamento_dados.py` lê essas tabelas, sem voltar a ler os Excel; as regras de cálculo e agregação podem ser acrescentadas aí. A futura API FastAPI deve importar as funções desse módulo e fornecer os resultados ao frontend, sem duplicar regras de negócio.
+
+Instalação dos pacotes de importação e tratamento, a partir de `reportes`:
+
+```powershell
+python -m pip install -r BD/requirements.txt
+```
+
+O módulo disponibiliza `carregar_dados()`, que devolve DataFrames de trabalhadores, histórico e processamentos. Usa as mesmas variáveis PostgreSQL do importador (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD`).
+
+### Website do dashboard: começar a trabalhar
+
+O frontend está em `website/` e usa **Next.js 15**, **React 19** e **TypeScript**. Next.js trata das páginas e da navegação; React constrói os elementos da interface; TypeScript acrescenta verificação de tipos ao JavaScript. Não é necessário escrever JavaScript diretamente para começar nesta estrutura.
+
+Pré-requisitos: Node.js 22 (ou versão LTS compatível) e npm. No PowerShell:
+
+```powershell
+Set-Location "website"
+npm ci
+npm run dev
+```
+
+Abrir `http://localhost:3000/dashboard` no browser. A página inicial `/` encaminha para `/dashboard`. Para validar uma versão de produção:
+
+```powershell
+npm run build
+npm run start
+```
+
+#### O que significa `.tsx`?
+
+`.tsx` é um ficheiro TypeScript que também pode conter **JSX**. JSX é a sintaxe que permite descrever elementos da página com etiquetas semelhantes a HTML, por exemplo `<section>` ou `<h1>`, dentro de funções TypeScript. O React transforma essa descrição numa interface.
+
+Conceitos que aparecem em `page.tsx`:
+
+- **Componente:** uma função, como `DashboardPage`, que devolve JSX. Nomes de componentes começam por maiúscula.
+- **Expressões entre chavetas:** `{...}` insere um valor ou resultado JavaScript no JSX. Por exemplo, `{sections.map(...)}` percorre a lista e cria uma ligação por secção.
+- **Props:** dados enviados a um componente. `EmptyPanel({ children }: { children: string })` recebe o texto entre a etiqueta de abertura e a de fecho; `string` indica ao TypeScript que esse texto é uma cadeia.
+- **`className`:** nome da propriedade React para atribuir classes CSS. Usa-se em vez de `class`, que é uma palavra reservada do JavaScript.
+- **`styles.nomeDaClasse`:** referência a uma classe do CSS Module importado. O Next.js gera nomes isolados para que esses estilos não afetem páginas alheias.
+- **`key`:** identificador estável exigido pelo React nos elementos criados por `map`; aqui é o endereço interno ou o nome do indicador.
+- **`export default`:** identifica o componente principal que o Next.js apresenta para a rota.
+
+Esta página não tem `"use client"`: é um **Server Component** e o servidor gera o HTML inicial. Quando for necessário reagir a cliques, gerir filtros no browser ou usar estado local, essa funcionalidade deve ser isolada num componente client com a diretiva `"use client"` no início do respetivo ficheiro.
+
+#### Ficheiros do frontend e respetivas funções
+
+- `website/app/page.tsx`: rota `/`. Importa `redirect` do Next.js e encaminha a página inicial para `/dashboard`; assim, existe um endereço curto para abrir o painel.
+- `website/app/dashboard/page.tsx`: rota `/dashboard` e conteúdo principal.
+  - O objeto `metadata` define o título e a descrição próprios desta página.
+  - As listas `sections` e `indicators` guardam o texto e os identificadores repetidos; mais tarde os indicadores calculados poderão ser fornecidos por uma API, sem mudar a estrutura do menu.
+  - `EmptyPanel` é um componente pequeno reutilizado nos espaços reservados a gráficos. Recebe o texto através da prop `children`.
+  - `DashboardPage` organiza a barra lateral, o aviso de protótipo, os cartões e as secções semânticas. Os links `#resumo`, `#estrutura`, `#evolucao` e `#formacao` saltam para os elementos que têm o mesmo `id`.
+  - As chamadas `map` geram os links e os cartões a partir das listas. O valor `—` é intencional: indica que não existem dados ligados, não significa zero.
+- `website/app/dashboard/dashboard.module.css`: apresentação exclusiva da rota do dashboard. No início estão as cores principais e os tons 40% mais claros/escuros; as restantes regras definem o menu, cartões, painéis vazios e aviso. Os blocos `@media` reorganizam o menu e as colunas para tablet e telemóvel.
+- `website/app/layout.tsx`: layout raiz obrigatório do App Router. Define `lang="pt"`, os metadados comuns e envolve todas as páginas no elemento HTML. A propriedade `children` é a página da rota que o Next.js coloca dentro do layout.
+- `website/app/globals.css`: regras base partilhadas, como o cálculo das dimensões e o estilo de reserva para páginas simples. O CSS Module do dashboard sobrepõe apenas o que a página precisa, evitando que os estilos específicos contaminem outras rotas.
+- `website/package.json`: identifica o projeto, declara as dependências Next.js/React/TypeScript e define `npm run dev`, `npm run build` e `npm run start`.
+- `website/next.config.ts`: configura opções do Next.js; atualmente ativa o modo estrito do React.
+- `website/tsconfig.json`: opções do compilador TypeScript, incluindo verificação estrita de tipos e integração com o Next.js.
+- `website/Dockerfile` e `website/docker-compose.yml`: configuração atual de desenvolvimento. O serviço web executa `next dev`; não é ainda uma configuração de produção.
+
+No App Router do Next.js, uma pasta dentro de `app/` corresponde a um segmento do endereço, e o `page.tsx` dessa pasta fornece o conteúdo. Por exemplo, `app/dashboard/page.tsx` corresponde a `/dashboard`; `app/page.tsx` corresponde a `/`.
+
+Esta versão é apenas a **estrutura visual**: valores e gráficos estão vazios, os filtros e definições de negócio ainda não foram acordados, e não há autenticação nem ligação à API. Não introduzir dados pessoais reais nem publicar esta página para utilizadores enquanto essas proteções não existirem.
+
+### Próximas etapas antes de produção
+
+1. Acordar os indicadores, regras de cálculo, filtros disponíveis e data de referência com os responsáveis pelos dados.
+2. Implementar a API Python/FastAPI para aplicar essas regras e devolver apenas os resultados necessários. A API deve usar `tratamento_dados.py`; o browser não deve ligar diretamente ao PostgreSQL.
+3. Decidir e configurar o fornecedor de autenticação corporativa (por exemplo, OIDC/Entra ID, se for o padrão da empresa), perfis de acesso e autorização na API. A identidade do fornecedor ainda não está definida no projeto.
+4. Separar configuração de desenvolvimento e produção: compilar o Next.js para produção, executar frontend e API como serviços internos, guardar segredos fora do repositório, e publicar apenas através de proxy inverso com HTTPS.
+5. Manter a base `reportes` e os seus backups sob gestão do serviço de dados. A base PostgreSQL configurada em `website/docker-compose.yml` é outro serviço de desenvolvimento e não deve ser confundida com `reportes`.
+
+
+## Hosting local do dashboard para visualização de teste
+
+Estes passos iniciam o frontend na própria máquina, para o abrir num browser. Não é necessário iniciar PostgreSQL nem o backend: nesta fase o dashboard é apenas visual e não carrega dados reais.
+
+1. Abrir o projeto `verso` no VS Code.
+2. Abrir um terminal PowerShell na pasta principal do projeto (a pasta que contém `website`).
+3. Na primeira utilização, instalar as dependências e iniciar o servidor:
+
+```powershell
+Set-Location .\website
+node --version
+npm --version
+npm ci
+npm run dev
+```
+
+O projeto recomenda Node.js 22 ou uma versão LTS compatível. `npm ci` instala as dependências exatas registadas em `package-lock.json`; é necessário repeti-lo apenas quando se prepara a instalação pela primeira vez ou quando as dependências mudam. Nas utilizações seguintes, basta executar:
+
+```powershell
+Set-Location .\website
+npm run dev
+```
+
+Manter o terminal aberto enquanto se utiliza o dashboard. Quando o Next.js indicar que o servidor está pronto, abrir `http://localhost:3000/dashboard` (ou `http://127.0.0.1:3000/dashboard`) no browser. O endereço `http://localhost:3000/` também encaminha para `/dashboard`.
+
+Para terminar o servidor, voltar ao terminal e premir `Ctrl+C`. Se o Windows impedir a utilização da porta 3000 (por estar reservada ou ocupada), iniciar o Next.js numa porta alternativa e ligado apenas ao próprio computador:
+
+```powershell
+npm run dev -- --hostname 127.0.0.1 --port 3001
+```
+
+Nesse caso, abrir `http://localhost:3001/dashboard`. Este servidor de desenvolvimento é local e não deve ser usado para publicar o dashboard na intranet. A página continua sem autenticação e sem dados reais.
+
 
 ## Trabalhadores e trabalhadoras da Lisboa SRU
 
